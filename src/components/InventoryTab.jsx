@@ -66,8 +66,8 @@ function StatCard({ icon: Icon, iconBg, iconColor, label, value }) {
  * columns + pagination. Config comes from props (kept module-stable by callers).
  *
  * `onView` and `onAdjust` are both optional row actions and share one Actions
- * column, which only appears when at least one of them is given. Byproducts
- * have no stock-adjustment endpoint, so that tab passes `onView` alone.
+ * column, which only appears when at least one of them is given. Items and
+ * Byproducts both pass `onAdjust`.
  *
  * `columns` drive the desktop table. Below xl each row is a card laid out like
  * the Raw Material page's, from `card`: `title(row)`, an optional `to(row)`

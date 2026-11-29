@@ -91,7 +91,8 @@ const NO_QUICK_ACTION = ["/settings", "/reports", "/members", "/action-logs"];
  * off the stock you're looking at is a fair shortcut.
  */
 const isHistoryRoute = (pathname) =>
-  /^\/(inventory|product-inventory)\/[^/]+$/.test(pathname);
+  /^\/(inventory|product-inventory)\/[^/]+$/.test(pathname) ||
+  /^\/product-inventory\/byproducts\/[^/]+$/.test(pathname);
 
 /**
  * Nav matching. A detail route (`/inventory/<id>`) has to keep lighting up its

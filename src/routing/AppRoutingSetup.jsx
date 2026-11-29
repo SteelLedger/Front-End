@@ -19,6 +19,7 @@ import RawMaterialPurchases from "../pages/RawMaterialPurchases";
 import Product from "../pages/Product";
 import ProductInventory from "../pages/ProductInventory";
 import ProductProductions from "../pages/ProductProductions";
+import ByProductHistory from "../pages/ByProductHistory";
 import Members from "../pages/Members";
 import ActionLogs from "../pages/ActionLogs";
 import Settings from "../pages/Settings";
@@ -89,6 +90,11 @@ const router = createBrowserRouter([
                   {
                     path: "/product-inventory/:id",
                     element: <ProductProductions />,
+                  },
+                  // Stock adjustments behind one byproduct inventory row.
+                  {
+                    path: "/product-inventory/byproducts/:id",
+                    element: <ByProductHistory />,
                   },
                   {
                     path: "/product-inventory",

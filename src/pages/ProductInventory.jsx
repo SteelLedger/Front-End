@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Boxes, Package, PackageCheck, PackageX, Upload } from "lucide-react";
 import InventoryTab from "../components/InventoryTab";
 import StockAdjustmentModal from "../components/StockAdjustmentModal";
@@ -9,6 +9,7 @@ import {
   GetProducts,
   GetByProducts,
   adjustProductStock,
+  adjustByProductStock,
   importProductInventory,
 } from "../services/apiServices";
 
@@ -64,7 +65,9 @@ const normalizeProduct = (raw) => ({
     raw.status || (Number(raw.totalQty) > 0 ? "in_stock" : "out_of_stock"),
 });
 const normalizeByProduct = (raw) => ({
-  id: raw.slug,
+  // The inventory row's ObjectId, which the stock-adjustment endpoint takes.
+  // The slug alone repeats across source sheets ("Khuniya" from each sheet).
+  id: raw._id ?? `${raw.slug}:${raw.rawMaterialId ?? ""}`,
   byProductName: raw.byProductName || "—",
   rawMaterialName: raw.rawMaterialName || "",
   totalQtyGm: raw.totalQty ?? 0,
@@ -106,6 +109,9 @@ const PRODUCT_COLUMNS = [
   { label: "Status", sortField: null, render: (r) => statusBadge(r.status) },
 ];
 
+/** A byproduct row's history page, keyed by its inventory `_id`. */
+const byProductHistoryPath = (r) => `/product-inventory/byproducts/${r.id}`;
+
 const BYPRODUCT_COLUMNS = [
   {
     label: "Byproduct",
@@ -120,7 +126,12 @@ const BYPRODUCT_COLUMNS = [
             : r.byProductName
         }
       >
-        <span className="font-medium text-slate-800">{r.byProductName}</span>
+        <Link
+          to={byProductHistoryPath(r)}
+          className="-my-1.5 rounded-md py-1.5 font-medium text-[#1E4D96] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4D96]/40"
+        >
+          {r.byProductName}
+        </Link>
         {r.rawMaterialName && (
           <span className="ml-1.5 text-slate-400">({r.rawMaterialName})</span>
         )}
@@ -156,6 +167,7 @@ const PRODUCT_CARD = {
 
 const BYPRODUCT_CARD = {
   title: (r) => r.byProductName,
+  to: byProductHistoryPath,
   subtitle: (r) =>
     hasSheet(r.rawMaterialName) ? `From ${r.rawMaterialName}` : null,
 };
@@ -239,10 +251,25 @@ function TabBtn({ active, onClick, children }) {
 }
 
 export default function ProductInventory() {
-  const [tab, setTab] = useState("items");
+  // The tab lives in the URL (?tab=byproducts) so a byproduct's history page
+  // can link back to the Byproducts tab instead of landing on Items. Replace,
+  // not push: switching tabs shouldn't pile up Back-button steps.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "byproducts" ? "byproducts" : "items";
+  const setTab = (next) =>
+    setParams(next === "byproducts" ? { tab: next } : {}, { replace: true });
 
-  // The product row being corrected by hand, or null.
-  const [adjustRow, setAdjustRow] = useState(null);
+  // The row being corrected by hand, or null. `kind` says which endpoint it
+  // goes to, since both tabs share the one modal.
+  const [adjust, setAdjust] = useState(null);
+  const adjustProduct = (row) => setAdjust({ kind: "product", row });
+  const adjustByProduct = (row) => setAdjust({ kind: "byproduct", row });
+  const adjustName =
+    adjust?.kind === "byproduct"
+      ? adjust.row.rawMaterialName
+        ? `${adjust.row.byProductName} (${adjust.row.rawMaterialName})`
+        : adjust.row.byProductName
+      : adjust?.row.productName;
   // Bumped after a save or a queued import so InventoryTab reloads.
   const [reloadKey, setReloadKey] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
@@ -287,7 +314,7 @@ export default function ProductInventory() {
             statCards={productStats}
             searchPlaceholder="Search product, size, raw material"
             reloadKey={reloadKey}
-            onAdjust={setAdjustRow}
+            onAdjust={adjustProduct}
           />
         ) : (
           <InventoryTab
@@ -298,21 +325,23 @@ export default function ProductInventory() {
             card={BYPRODUCT_CARD}
             statCards={byproductStats}
             searchPlaceholder="Search byproduct or raw material"
+            reloadKey={reloadKey}
+            onAdjust={adjustByProduct}
           />
         )}
       </div>
 
-      {/*
-        Items only. There is no POST /by-products/{id}/stock-adjustments, so
-        the Byproducts tab has no adjust action to open this.
-      */}
       <StockAdjustmentModal
-        open={!!adjustRow}
-        itemName={adjustRow?.productName}
-        currentQtyGm={adjustRow?.totalQtyGm ?? 0}
-        onSave={(payload) => adjustProductStock(adjustRow.id, payload)}
+        open={!!adjust}
+        itemName={adjustName}
+        currentQtyGm={adjust?.row.totalQtyGm ?? 0}
+        onSave={(payload) =>
+          adjust.kind === "byproduct"
+            ? adjustByProductStock(adjust.row.id, payload)
+            : adjustProductStock(adjust.row.id, payload)
+        }
         onSaved={refresh}
-        onClose={() => setAdjustRow(null)}
+        onClose={() => setAdjust(null)}
       />
 
       {importOpen && (

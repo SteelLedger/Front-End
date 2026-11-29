@@ -433,12 +433,44 @@ export const DeleteProduction = (id) => {
 /**
  * The product-side twin of adjustRawMaterialStock — same body, same rules,
  * landing as a `stock_adjustment` row in product_stock_movements.
- *
- * There is no by-product equivalent, so the Byproducts tab has no adjust
- * action.
  */
 export const adjustProductStock = (id, data) => {
   return POST(`/products/${id}/stock-adjustments`, data);
+};
+
+/**
+ * The by-product twin: same body, landing in by_product_stock_movements.
+ * `id` is the by-product inventory row's `_id`, NOT its slug. One slug
+ * ("khuniya") has a row per source sheet, so the slug doesn't pick one out.
+ */
+export const adjustByProductStock = (id, data) => {
+  return POST(`/by-products/${id}/stock-adjustments`, data);
+};
+
+/**
+ * Stock history for one BY-PRODUCT inventory row (`id` is its `_id`), from
+ * by_product_stock_movements. For now the backend only records manual
+ * adjustments here (`entryType: "stock_adjustment"`, with
+ * `adjustmentDirection` and `adjustmentDetails`); production output and sales
+ * are not in it. Like the product endpoint, the response bundles the
+ * inventory row (`byProduct`) and a summary (`totalAdjustmentAddQty`,
+ * `totalAdjustmentReduceQty`) alongside the entries.
+ */
+export const GetByProductInboundHistory = (
+  id,
+  { source, fromDate, toDate, sortOrder, page, limit } = {},
+) => {
+  const qs = new URLSearchParams();
+  // "all" is the API's own default, so it isn't sent.
+  if (source && source !== "all") qs.append("source", source);
+  // Inclusive DD/MM/YYYY range over the event date.
+  if (fromDate) qs.append("fromDate", fromDate);
+  if (toDate) qs.append("toDate", toDate);
+  if (sortOrder) qs.append("sortOrder", sortOrder);
+  if (page) qs.append("page", page);
+  if (limit) qs.append("limit", limit);
+  const q = qs.toString();
+  return GET(`/by-products/${id}/inbound-history${q ? `?${q}` : ""}`);
 };
 
 /* ---------------------------------- Sales ---------------------------------- */
